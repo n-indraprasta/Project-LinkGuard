@@ -1,0 +1,139 @@
+{
+  "policy_version": "stage2d-1",
+  "source": "Stage 2C residual domain conflict audit",
+  "dataset": "data/processed/url_dataset.csv",
+  "expected_removed_urls": 26,
+  "description": "Remove only audited phishing rows that are scheme-only duplicates or likely label noise. Rows retained as real abuse are not listed here.",
+  "remove_phishing_urls": [
+    {
+      "url": "http://www.adgf.am/",
+      "domain": "adgf.am",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.alphauniforms.ae/",
+      "domain": "alphauniforms.ae",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.coinmama.com/",
+      "domain": "coinmama.com",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.getmonero.org/",
+      "domain": "getmonero.org",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.ikarussecurity.com/",
+      "domain": "ikarussecurity.com",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.kashmirhills.com/",
+      "domain": "kashmirhills.com",
+      "reason": "scheme_only_label_noise; path phishing row retained"
+    },
+    {
+      "url": "http://www.nnpstv.com/",
+      "domain": "nnpstv.com",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.nsupdate.info/",
+      "domain": "www.nsupdate.info",
+      "reason": "scheme_only_label_noise; dynamic DNS provider host"
+    },
+    {
+      "url": "http://www.vpncompare.co.uk/",
+      "domain": "vpncompare.co.uk",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.w3.org/",
+      "domain": "w3.org",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.whattomine.com/",
+      "domain": "whattomine.com",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "http://www.yougetsignal.com/",
+      "domain": "yougetsignal.com",
+      "reason": "scheme_only_label_noise"
+    },
+    {
+      "url": "https://click.message.fruit.com/?qs=6541641088c869552ced792d84ee93eabf075e23cd5eba83a7d07a40ad9cf2ce36c931984719b9df7de658999defbc87f999ec46970a0280",
+      "domain": "fruit.com",
+      "reason": "marketing_or_click_tracking_noise"
+    },
+    {
+      "url": "https://www.linkedin.com/slink?code=e8cqjkqf",
+      "domain": "linkedin.com",
+      "reason": "marketing_or_share_link_noise"
+    },
+    {
+      "url": "https://ofertas.mobills.com.br/r/cc/cartao-neon-p2?utm_campaign=ret-neon&amp;utm_content=retargeting-12&amp;utm_medium=email&amp;utm_source=rdstation",
+      "domain": "mobills.com.br",
+      "reason": "marketing_or_click_tracking_noise"
+    },
+    {
+      "url": "https://express.adobe.com/page/soupu5tptgdrk/",
+      "domain": "adobe.com",
+      "reason": "exclude_pending_verification; likely legitimate share content"
+    },
+    {
+      "url": "https://express.adobe.com/page/bddaivmsjaow2/",
+      "domain": "adobe.com",
+      "reason": "exclude_pending_verification; likely legitimate share content"
+    },
+    {
+      "url": "https://indd.adobe.com/view/9304526a-81c1-415f-a3d9-b4848ea584b2",
+      "domain": "adobe.com",
+      "reason": "exclude_pending_verification; likely legitimate share content"
+    },
+    {
+      "url": "https://indd.adobe.com/view/043498be-a033-4b39-aeb5-85af3f218f1d",
+      "domain": "adobe.com",
+      "reason": "exclude_pending_verification; likely legitimate share content"
+    },
+    {
+      "url": "https://indd.adobe.com/view/238eae4e-7809-488b-8a61-99e7f7b20111",
+      "domain": "adobe.com",
+      "reason": "exclude_pending_verification; likely legitimate share content"
+    },
+    {
+      "url": "https://indd.adobe.com/view/fb9cd6d3-7d96-43f6-8377-533f39e3c7f5",
+      "domain": "adobe.com",
+      "reason": "exclude_pending_verification; likely legitimate share content"
+    },
+    {
+      "url": "https://bienvenueespace.podia.com/",
+      "domain": "podia.com",
+      "reason": "exclude_pending_verification; likely legitimate user content"
+    },
+    {
+      "url": "http://links.podia.com/f/a/t0utlgo9i-o6m47hy09r0w~~/aagitqa~/rgrmlk-fp0rgahr0chm6ly9myw5ibg9nlm15y2xpy2tmdw5uzwxzlmnvbs93at91dg1fc291cmnlpxbvzglhjnv0bv9tzwrpdw09ynjvywrjyxn0jnv0bv9jyw1wywlnbj0xndq5ntc1vwnzcgnccmq-ocpkzog1yadsemxhaw9uzxnadglzy2fsas5pdfgeaadelq~~",
+      "domain": "podia.com",
+      "reason": "exclude_pending_verification; likely legitimate marketing link"
+    },
+    {
+      "url": "http://www.im-creator.com/free/lease-used-van/leaseusedvan357",
+      "domain": "im-creator.com",
+      "reason": "exclude_pending_verification; likely legitimate user content"
+    },
+    {
+      "url": "http://www.imcreator.com/viewer/vbid-fa0f29d5-fpsjmms8",
+      "domain": "imcreator.com",
+      "reason": "exclude_pending_verification; likely legitimate user content"
+    },
+    {
+      "url": "https://duenorthsafaris.portfoliobox.net/",
+      "domain": "portfoliobox.net",
+      "reason": "exclude_pending_verification; likely legitimate user content"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environment
+.venv/
+venv/
+
+# Secrets and local configuration
+.env
+.streamlit/secrets.toml
+
+# Runtime logs
+logs/*
+!logs/.gitkeep
+
+# Downloaded and generated data
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+# Generated model artifacts and reports
+models/*
+!models/.gitkeep
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# macOS and local database
+.DS_Store
+*.db

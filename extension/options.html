@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LinkGuard settings</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="options">
+  <h1>LinkGuard settings</h1>
+
+  <label for="apiUrl">Backend address</label>
+  <input id="apiUrl" type="url" placeholder="http://127.0.0.1:8000" spellcheck="false">
+  <p class="muted small">Every scan sends the URL to this server. Use one you control.</p>
+
+  <label for="apiKey">API key</label>
+  <input id="apiKey" type="password" autocomplete="off" spellcheck="false">
+  <p class="muted small">Leave empty if the backend has no key. The key is stored in this browser and can be read by anyone who has access to it.</p>
+
+  <label class="check"><input id="saveManualHistory" type="checkbox"> Save scans I start myself to the backend history</label>
+  <label class="check"><input id="autoScan" type="checkbox"> Scan every page I open automatically</label>
+  <p class="muted small">Automatic scans send each page’s address to the backend. They are never saved to history and are cached for 10 minutes.</p>
+
+  <div class="row">
+    <button type="button" id="save">Save settings</button>
+    <button type="button" id="test" class="quiet">Test connection</button>
+  </div>
+  <p id="status" role="status"></p>
+
+  <script src="shared.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

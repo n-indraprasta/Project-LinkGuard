@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LinkGuard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="popup">
+  <header class="bar">
+    <strong>LinkGuard</strong>
+    <a href="options.html" id="open-settings" class="quiet">Settings</a>
+  </header>
+
+  <main id="view" aria-live="polite">
+    <p class="muted">Checking this page…</p>
+  </main>
+
+  <footer class="bar foot">
+    <span class="muted" id="host"></span>
+    <button type="button" id="rescan" class="quiet" hidden>Scan again</button>
+  </footer>
+
+  <script src="shared.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
