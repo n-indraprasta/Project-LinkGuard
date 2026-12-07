@@ -1,349 +1,212 @@
-# LinkGuard - AI-Powered Phishing URL Detector
+# LinkGuard: Phishing URL Detection with Machine Learning
 
-LinkGuard is a defensive URL phishing detector with a **Streamlit dashboard**, a **FastAPI backend**, a trained **scikit-learn Random Forest** model, explainable risk scoring, optional threat intelligence, and SQLite/MySQL scan history.
+LinkGuard estimates how likely a URL is to be phishing **before you open it**. It combines a Random Forest model, transparent rule-based checks and (optionally) external threat intelligence, and explains every verdict in plain language.
 
-> Submitted URLs are never fetched, opened, or executed. The detector analyzes URL structure only. Optional reputation providers are contacted only when explicitly configured.
+It has three parts:
 
-## Project status
+- a **FastAPI backend** that holds all detection logic,
+- a **Chrome extension** (Manifest V3) that checks the current page or any link you right-click,
+- a **Streamlit dashboard** for manual scans, scan history and statistics.
 
-This is a fresh implementation in `D:\project`. No existing PUPDfSL project was found in the workspace, so the application was rebuilt from scratch and this README documents the new project.
+> Submitted URLs are never fetched, opened or executed. LinkGuard analyses the URL text only. Reputation providers are contacted only when you configure them.
 
-## What it does
+LinkGuard is decision support, not a guarantee. Read [Limitations](#limitations) before relying on it.
 
-- Classifies a URL as `legitimate`, `suspicious`, or `phishing`.
-- Produces a 0-100 risk score with four levels: `LOW`, `MEDIUM`, `HIGH`, `CRITICAL`.
-- Explains every finding with human-readable reasons and recommendations.
-- Trains on the **PhiUSIIL Phishing URL Dataset** from UCI.
-- Optionally checks Google Safe Browsing and/or URLhaus.
-- Stores scan history with redacted URLs only.
-- Supports SQLite by default and MySQL through SQLAlchemy.
-- Works without an API key in local development; supports optional `X-API-Key` auth.
-- Allows the Streamlit UI to use an in-process fallback when the API is offline (development only).
+## Features
 
-## Architecture
+- Three-way verdict: `legitimate`, `suspicious` or `phishing`, with a risk level from `LOW` to `CRITICAL`.
+- Human-readable reasons and recommended actions for every result.
+- Chrome extension: popup scan of the active tab, colored badge (OK / WARN / BAD), right-click "Scan link with LinkGuard", optional automatic scanning (off by default).
+- Scan history with redacted URLs, in SQLite (default) or MySQL.
+- Optional Google Safe Browsing lookup. Optional API key and per-IP rate limiting.
+
+## How it works
+
+1. **Validation.** The backend checks the URL format and length and rejects unsafe input.
+2. **Features.** 37 numeric features (URL length, digit ratio, subdomains, entropy, suspicious TLD, path depth, ...) plus TF-IDF character n-grams (up to 25,000 terms).
+3. **Model.** A Random Forest returns a phishing probability.
+4. **Rules.** Heuristics (IP host, suspicious keywords, unusual length, plain HTTP, ...) add up to 25 points. Rules alone can never reach the phishing threshold.
+5. **Threat intelligence (optional).** A confirmed listing raises the score to at least 92.
+6. **Risk score.** 0 to 100, built from the model (weight 75) and the rules (up to 25). A score of 50 or more is labelled `phishing`; a band below it is labelled `suspicious`. The score is a weighted score, **not** a calibrated probability.
+7. **Storage.** User-initiated scans are saved to history in redacted form. Automatic scans from the extension are never saved.
 
 ```text
-Streamlit UI
-    |
-    | HTTP (optional X-API-Key)
-    v
-FastAPI backend
-    |
-    +--> URL validation and normalization
-    +--> Lexical feature extraction
-    +--> Random Forest probability
-    +--> Heuristic risk rules
-    +--> Optional threat intelligence
-    +--> Hybrid risk score and explanations
-    |
-    +--> SQLite / MySQL scan history
+Chrome extension / Streamlit dashboard
+              |  HTTP (optional X-API-Key)
+              v
+        FastAPI backend
+   validation -> features -> Random Forest -> rules -> (threat intel) -> risk score
+              |
+              v
+        SQLite / MySQL (redacted history)
 ```
 
-The same analysis service is used by the API and the Streamlit local fallback, so behavior stays consistent.
+## Repository layout
 
-## Quickstart (Windows PowerShell)
+```text
+app/            backend, detection logic, ML code, dashboard
+extension/      Chrome extension (load this folder in Chrome)
+scripts/        dataset preparation, training, evaluation, database setup
+tests/          automated tests
+models/         model files (not in git, see Quick start)
+data/           datasets and the local database (not in git)
+```
+
+## Quick start
+
+Requirements: Python 3.13 and Git. Training the model also needs an internet connection and several GB of free memory.
+
+### 1. Get the code and install
+
+macOS / Linux:
+
+```bash
+git clone https://github.com/n-indraprasta/linkguard.git
+cd linkguard
+python3.13 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env
+```
+
+Windows (PowerShell):
 
 ```powershell
-cd D:\project
-py -m venv .venv
+git clone https://github.com/n-indraprasta/linkguard.git
+cd linkguard
+py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 pip install -r requirements-dev.txt
 copy .env.example .env
 ```
 
-If PowerShell blocks activation:
+### 2. Get a model (choose one)
+
+**Option A: download a trained model (fast).** Download `linkguard_url_rf.joblib` and `metrics.json` from the [latest release](https://github.com/n-indraprasta/linkguard/releases) and put them in the `models/` folder. Use the pinned package versions from `requirements.txt`; a model file only loads reliably with the same scikit-learn version it was trained with.
+
+**Option B: train it yourself (slow).**
+
+```bash
+python scripts/prepare_dataset.py --max-per-class 60000
+python scripts/train_model.py --trees 300 --max-features 25000 --split group
+python scripts/evaluate_model.py
+```
+
+The first command downloads the PhiUSIIL dataset from UCI. Do not interrupt it: a half-downloaded `data/raw/phiusiil.zip` makes the next run fail with "File is not a zip file". If that happens, delete the file and run it again. Use fewer trees (for example `--trees 150`) for a smaller model and a faster run.
+
+### 3. Create the database and start the backend
+
+```bash
+python scripts/init_db.py
+python -m uvicorn app.api.main:create_app --factory --port 8000
+```
+
+Open <http://127.0.0.1:8000/health>. `model.available` must be `true`. Interactive API docs are at <http://127.0.0.1:8000/docs>.
+
+### 4. Install the Chrome extension
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and select the `extension/` folder (the one that contains `manifest.json`).
+3. Open the extension's **Options**, enter `http://127.0.0.1:8000`, click **Test connection**, then **Save settings**.
+4. Click the LinkGuard icon on any page, or right-click a link and choose **Scan link with LinkGuard**.
+
+Automatic scanning of every page is off by default. When you turn it on, the address of each page you open is sent to your backend (never saved to history, cached for 10 minutes).
+
+### 5. Dashboard (optional)
+
+Keep the backend running, then in a second terminal from the project folder:
+
+```bash
+PYTHONPATH=. streamlit run app/ui/streamlit_app.py
+```
+
+Windows (PowerShell):
 
 ```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\.venv\Scripts\Activate.ps1
+$env:PYTHONPATH="."; streamlit run app\ui\streamlit_app.py
 ```
 
-Prepare data, train, evaluate, and initialize the database:
+Open <http://localhost:8501>. The `PYTHONPATH` setting is needed so the dashboard can import the `app` package.
 
-```powershell
-python scripts\prepare_dataset.py --max-per-class 60000
-python scripts\train_model.py --trees 300 --max-features 25000 --split group
-python scripts\evaluate_model.py
-python scripts\init_db.py
+## API
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | Service and model status |
+| POST | `/analyze` | Analyse one URL |
+| GET | `/history` | Saved scans |
+| GET | `/stats` | Aggregate statistics |
+
+```bash
+curl -X POST http://127.0.0.1:8000/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"url": "https://example.com/login", "use_threat_intel": false, "save_history": false}'
 ```
 
-Run the API and UI in two terminals:
-
-```powershell
-python -m uvicorn app.api.main:create_app --factory --reload --port 8000
-```
-
-```powershell
-streamlit run app\ui\streamlit_app.py
-```
-
-- API docs: <http://127.0.0.1:8000/docs>
-- Dashboard: <http://localhost:8501>
-
-The model artifact is generated at `models/linkguard_url_rf.joblib`; metrics are written to `models/metrics.json`, and full evaluation results to `models/evaluation.json`.
-
-## Dataset and honest evaluation
-
-Source: **PhiUSIIL Phishing URL Dataset**, UCI Machine Learning Repository, dataset ID 967.
-
-- Original CSV: 235,795 rows, 235,370 unique URLs.
-- Original labels: `1 = legitimate`, `0 = phishing`; training converts to `1 = phishing`, `0 = legitimate`.
-- Prepared dataset: 120,000 rows (60,000 per class after cleaning, deduplication, conflict removal, and balancing).
-- Domain grouping uses the bundled Public Suffix List snapshot (`2026-11-06_09-01-47_UTC`, commit `94ec5df7273926560d91e77c002000ba1a53fec4`). Rebuilding with PSL changed 18,388 domain values and reduced label-conflicting domains from 154 (1,907 rows) to 33 (268 rows).
-- Split in the original artifact: 99,471 train / 20,529 test, **domain-disjoint** (`GroupShuffleSplit`), seed 42. The artifact predates the PSL regrouping; retrain before comparing metrics on the rebuilt dataset.
-- Model: Random Forest, 300 trees, character TF-IDF `(2,5)` up to 25,000 features plus 37 numeric URL features.
-- The TF-IDF text strips the URL scheme and leading `www` prefix, and `has_https` is excluded from the model. This avoids a dataset shortcut where all legitimate examples are HTTPS. HTTPS presence is still extracted and shown in the heuristic explanations.
-- Plain HTTP adds a meaningful heuristic penalty, but HTTP alone cannot force a phishing classification.
-
-### Actual measured results
-
-These numbers come from the included training and evaluation scripts; they are not hand-written estimates.
-
-**Model only (domain-disjoint holdout):**
-
-| Metric | Value |
-|---|---:|
-| Accuracy | 0.8661 |
-| Precision (phishing) | 0.9538 |
-| Recall (phishing) | 0.7165 |
-| F1 (phishing) | 0.8183 |
-| ROC AUC | 0.9452 |
-
-**Full hybrid pipeline, `phishing` classification:**
-
-| Metric | Value |
-|---|---:|
-| Accuracy | 0.8748 |
-| Precision | 0.9839 |
-| Recall | 0.7141 |
-| F1 | 0.8276 |
-
-**Full hybrid pipeline, `suspicious` or `phishing`:**
-
-| Metric | Value |
-|---|---:|
-| Accuracy | 0.9236 |
-| Precision | 0.8698 |
-| Recall | 0.9624 |
-| F1 | 0.9137 |
-
-Important caveat: the PhiUSIIL dataset has a strong scheme/`www` collection bias. In the full dataset, every legitimate URL is HTTPS, while 51.65% of phishing URLs are HTTP. A model that uses HTTPS presence as a feature can report inflated accuracy near 99%. LinkGuard deliberately removes that shortcut and reports the harder, more defensible evaluation. These results are **not** a guarantee of real-world accuracy.
-
-The end-to-end `suspicious or worse` view is the useful safety metric: it catches 96.2% of phishing URLs while flagging many legitimate URLs as requiring caution. The stricter `phishing` view is intentionally conservative.
-
-## Risk model
-
-- Model contribution: `phishing_probability * 75`.
-- Heuristic contribution: capped at `25`.
-- Heuristic-only score: capped at `49`, so heuristics alone cannot produce `phishing`.
-- Confirmed malicious threat-intelligence match: score is raised to at least `92`.
-- Plain HTTP: `+12` heuristic points (not proof by itself).
-- Risk levels: `LOW 0-24`, `MEDIUM 25-49`, `HIGH 50-74`, `CRITICAL 75-100`.
-- Classification: `phishing` at score `>=50` or a malicious threat-intel match; `suspicious` at score `>=25`; otherwise `legitimate`.
-
-## API reference
-
-### `GET /health`
-
-No authentication by default. Returns database, model, and threat-intelligence availability.
-
-### `POST /analyze`
-
-Requires `X-API-Key` only when `LINKGUARD_API_KEY` is set.
-
-```powershell
-$body = @{ url = "https://example.com/login" } | ConvertTo-Json
-Invoke-RestMethod -Uri http://127.0.0.1:8000/analyze `
-  -Method Post -Body $body -ContentType "application/json"
-```
-
-With an API key:
-
-```powershell
-$headers = @{ "X-API-Key" = "your-key" }
-Invoke-RestMethod -Uri http://127.0.0.1:8000/analyze `
-  -Method Post -Body $body -ContentType "application/json" -Headers $headers
-```
-
-Request body:
-
-```json
-{
-  "url": "https://example.com/login",
-  "use_threat_intel": true
-}
-```
-
-### `GET /history`
-
-Query parameters: `limit` (1-200), `offset`, `classification`, `search`.
-
-```powershell
-Invoke-RestMethod "http://127.0.0.1:8000/history?limit=20&classification=phishing"
-```
-
-### `GET /stats`
-
-Returns scan totals, classification/risk distributions, recent scans, model metrics, and database backend.
+The response contains `classification`, `risk_score`, `risk_level`, `reasons` and `recommendations`. If an API key is configured, send it in the `X-API-Key` header.
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Never commit `.env`.
+Settings are read from environment variables or a local `.env` file (see `.env.example`).
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `LINKGUARD_ENV` | `development` | `production` enables stricter defaults. |
-| `LINKGUARD_DATABASE_URL` | `sqlite:///data/linkguard.db` | SQLAlchemy database URL. |
-| `LINKGUARD_DATABASE_ECHO` | `false` | Log SQL statements. |
-| `LINKGUARD_MODEL_PATH` | `models/linkguard_url_rf.joblib` | Model artifact path. |
-| `LINKGUARD_METRICS_PATH` | `models/metrics.json` | Metrics fallback path. |
-| `LINKGUARD_MODEL_THRESHOLD` | `0.5` | Model prediction threshold for the explanation label. |
-| `LINKGUARD_API_KEY` | empty | Optional API key for `/analyze`, `/history`, `/stats`. |
-| `LINKGUARD_CORS_ORIGINS` | localhost Streamlit origins in development | Comma-separated CORS allowlist. |
-| `LINKGUARD_API_URL` | `http://127.0.0.1:8000` | API URL used by Streamlit. |
-| `LINKGUARD_THREAT_INTEL_ENABLED` | `true` | Master switch for optional providers. |
-| `GOOGLE_SAFE_BROWSING_API_KEY` | empty | Enables Google Safe Browsing when set. |
-| `LINKGUARD_ENABLE_URLHAUS` | `false` | Enables URLhaus when `true`. |
-| `LINKGUARD_TI_SEND_QUERY` | `false` | Send query strings to providers; default strips them. |
-| `LINKGUARD_TI_TIMEOUT_SECONDS` | `8` | Reputation lookup timeout. |
-| `LINKGUARD_MAX_URL_LENGTH` | `2048` | Maximum accepted URL length. |
-| `LINKGUARD_LOG_LEVEL` | `INFO` | Logging level. |
-| `LINKGUARD_LOG_FILE` | `logs/linkguard.log` | Log file path. |
-| `LINKGUARD_UI_ALLOW_LOCAL_FALLBACK` | `true` in development | Allow in-process Streamlit analysis when the API is offline. |
+| Variable | Meaning |
+|---|---|
+| `LINKGUARD_API_KEY` | If set, `/analyze`, `/history` and `/stats` require this key |
+| `LINKGUARD_RATE_LIMIT_PER_MINUTE` | Requests per client IP per minute (default 60, `0` disables) |
+| `LINKGUARD_MODEL_PATH`, `LINKGUARD_METRICS_PATH` | Where the model and its metrics are loaded from |
+| `LINKGUARD_MODEL_THRESHOLD` | Model probability threshold (default 0.5) |
+| `LINKGUARD_DATABASE_URL` | SQLite (default) or MySQL connection string |
+| `GOOGLE_SAFE_BROWSING_API_KEY` | Enables Google Safe Browsing lookups |
+| `LINKGUARD_ENABLE_URLHAUS` | Enables URLhaus lookups (see note below) |
+| `LINKGUARD_TI_SEND_QUERY` | Send the URL query string to reputation providers (default `false`) |
+| `LINKGUARD_CORS_ORIGINS` | Allowed browser origins for the API |
 
-Production checklist:
+URLhaus now requires a free abuse.ch Auth-Key for its API, and this project has no setting for that key yet. Use Google Safe Browsing for threat intelligence for now.
 
-```dotenv
-LINKGUARD_ENV=production
-LINKGUARD_API_KEY=replace-with-a-long-random-secret
-LINKGUARD_CORS_ORIGINS=https://your-dashboard.example
-LINKGUARD_UI_ALLOW_LOCAL_FALLBACK=false
+## Evaluation
+
+Model `rf-url-20261206T140054Z`, trained on 96,839 URLs and tested on 23,161 URLs from the PhiUSIIL dataset. The split keeps domains separate (no domain appears in both sets) and has no duplicate URLs between train and test.
+
+| Setup | Precision | Recall | Notes |
+|---|---|---|---|
+| Random Forest alone | 96.67% | 80.04% | accuracy 89.15%, F1 87.57%, ROC AUC 95.87% |
+| Full pipeline, only `phishing` counts | 98.72% | 79.90% | 115 of 12,099 legitimate URLs flagged |
+| Full pipeline, `suspicious` or worse counts | 89.28% | 97.08% | 1,289 of 12,099 legitimate URLs flagged (about 10.7%) |
+
+The two pipeline rows show the trade-off: the strict `phishing` label is rarely wrong but misses about one in five phishing URLs, while including the `suspicious` band catches almost all of them at the cost of more false warnings. Full metrics are written to `models/metrics.json` and `models/evaluation.json`.
+
+These numbers describe this dataset only. In particular, every `http://` URL in the dataset is phishing and every legitimate URL is `https://`, so per-scheme results are unreliable.
+
+## Tests
+
+```bash
+python -m pytest -q
 ```
 
-## MySQL setup
+At the time of writing: 193 passed, 10 failed, 1 skipped. The failures are all in the dataset tooling tests (`test_url_list_importer.py` and `test_supplementation.py`). Two of them need the optional file produced by `python scripts/balance_dataset.py`; the others are out of sync with recent code changes. Tests for the API, URL validation, features, risk scoring, database and threat intelligence pass.
 
-```sql
-CREATE DATABASE linkguard CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'linkguard'@'localhost' IDENTIFIED BY 'change-me';
-GRANT ALL PRIVILEGES ON linkguard.* TO 'linkguard'@'localhost';
-FLUSH PRIVILEGES;
-```
+## Privacy and security
 
-```dotenv
-LINKGUARD_DATABASE_URL=mysql+pymysql://linkguard:change-me@127.0.0.1:3306/linkguard?charset=utf8mb4
-```
-
-Then initialize tables:
-
-```powershell
-python scripts\init_db.py
-```
-
-SQLite is the tested default. MySQL support is implemented through SQLAlchemy and PyMySQL; validate it against your own MySQL server before production use.
-
-## Threat intelligence and privacy
-
-- No provider is configured by default. Without a key or explicit URLhaus opt-in, LinkGuard reports `not_configured` and does not claim a lookup happened.
-- Google Safe Browsing requires `GOOGLE_SAFE_BROWSING_API_KEY`.
-- URLhaus requires `LINKGUARD_ENABLE_URLHAUS=true`.
-- By default, query strings are removed before sending a URL to a provider. Set `LINKGUARD_TI_SEND_QUERY=true` only if you accept that data-sharing tradeoff.
-- A clean reputation lookup does **not** prove a URL is safe.
-- Errors and rate limits are reported honestly; LinkGuard never invents a clean or malicious result.
-
-## Security model
-
-- No submitted URL is fetched, opened, executed, or followed.
-- No DNS or redirect inspection is performed by the analyzer.
-- SSRF/private-IP helpers exist for validation and future safe-fetch work; the current product intentionally does not fetch URLs.
-- Stored URLs have credentials and fragments removed. Query values are replaced with `***`; sensitive query keys are dropped.
-- API keys are compared in constant time.
-- CORS uses an explicit allowlist; production defaults to no origins unless configured.
-- There is no built-in rate limiter. Put the API behind a reverse proxy or gateway with rate limits and TLS in production.
-- Only load model artifacts that you trained yourself. Joblib/pickle artifacts must be treated as trusted code.
-
-## Testing
-
-```powershell
-python -m pytest
-```
-
-The test suite covers URL validation, feature extraction, risk boundaries, threat-intelligence aggregation, database persistence/redaction, API auth and endpoints, the training pipeline, and the real model artifact.
-
-## Project structure
-
-```text
-app/
-  api/          FastAPI app factory, schemas, endpoints
-  core/         validation, features, risk rules, threat intel, detector
-  db/           SQLAlchemy models and repository
-  ml/           training, model loading, sklearn transformers, dataset prep
-  ui/           Streamlit dashboard, API client, components
-  config.py     environment-driven settings
-  services.py   shared analysis/history/stats service
-scripts/
-  prepare_dataset.py
-  train_model.py
-  evaluate_model.py
-  init_db.py
-tests/
-data/
-  raw/          downloaded dataset (ignored by git)
-  processed/    prepared CSV (ignored by git)
-models/         generated model and metrics (ignored by git)
-logs/           runtime logs (ignored by git)
-```
+- URLs are analysed as text and never opened by the backend.
+- History stores a redacted version of each URL. History and statistics are shared by everyone who uses the same backend; there are no per-user accounts.
+- With threat intelligence on, the scheme, host and path (not the query string, by default) are sent to the provider.
+- An API key stored in a browser extension can be read by anyone with access to that browser, so it is not a real secret. Rate limiting is kept in process memory and suits a single instance.
+- Run your own backend. Do not point the extension at a server you do not trust, because it receives the addresses you scan.
 
 ## Limitations
 
-- URL-only analysis cannot inspect page content, screenshots, JavaScript, or live redirects.
-- Attackers can craft URLs that evade lexical models.
-- The PhiUSIIL dataset is not a complete picture of the modern web; retrain on fresher, representative data before relying on it.
-- `suspicious` means "needs caution", not "confirmed phishing".
-- Threat-intelligence providers were not live-tested without real API keys.
-- MySQL support should be validated against your server and driver versions.
-- The model artifact is generated locally and is not committed.
+- Only the URL text is analysed: no DNS, TLS certificate, domain age, redirect or page-content checks, so a phishing page with a clean-looking URL can pass.
+- The model can misjudge well-known sites that use long, random-looking URLs (for example document links on large platforms).
+- The training data is biased toward `http://` phishing, and modern phishing mostly uses `https://`.
+- LinkGuard only warns. It does not block navigation.
+- The model file is about 229 MB when trained with 300 trees, which is too large for many free hosting plans.
 
-## Troubleshooting
+## Credits and licenses
 
-**Model unavailable**
+- Code: [MIT License](LICENSE).
+- Dataset: *PhiUSIIL Phishing URL Dataset* by Arvind Prasad and Shalini Chandra (2024), UCI Machine Learning Repository, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Prasad, A. & Chandra, S. (2024), *Computers & Security*, doi:10.1016/j.cose.2023.103545.
+- `app/core/data/public_suffix_list.dat` is the [Public Suffix List](https://publicsuffix.org/), licensed under the Mozilla Public License 2.0.
 
-Run:
+## Authors
 
-```powershell
-python scripts\train_model.py
-```
-
-Check that `models/linkguard_url_rf.joblib` exists and `LINKGUARD_MODEL_PATH` is correct.
-
-**Dashboard says API is offline**
-
-Start the API first:
-
-```powershell
-python -m uvicorn app.api.main:create_app --factory --reload --port 8000
-```
-
-In development, the UI can fall back to in-process analysis. In production, set `LINKGUARD_UI_ALLOW_LOCAL_FALLBACK=false` and fix the API connection.
-
-**MySQL connection fails**
-
-Confirm the database exists, the user has privileges, PyMySQL is installed, and the URL uses `mysql+pymysql://`.
-
-**Port already in use**
-
-Use another port:
-
-```powershell
-python -m uvicorn app.api.main:create_app --factory --port 8001
-streamlit run app\ui\streamlit_app.py --server.port 8502
-```
-
-Then set `LINKGUARD_API_URL=http://127.0.0.1:8001` for the UI.
-
-## Attribution
-
-- Dataset: PhiUSIIL Phishing URL Dataset, UCI Machine Learning Repository, ID 967: <https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset>
-- Built with FastAPI, Streamlit, scikit-learn, pandas, SQLAlchemy, and Plotly.
-
-Add a project license before redistributing the code or trained artifacts.
+Ida Bagus Jendra Pramadana, M Fattah Fadli Roman P, Muhammad Nabil Indraprasta.
