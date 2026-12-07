@@ -31,6 +31,23 @@ a, button, input { font: inherit; }
 .foot { border-top: 1px solid var(--line); border-bottom: 0; }
 main { padding: 14px; min-height: 120px; }
 
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; }
+.paste { padding: 10px 14px 8px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.paste-row { display: flex; gap: 8px; }
+.paste input { flex: 1; min-width: 0; padding: 7px 9px; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--line); border-radius: 4px; }
+.paste button { padding: 7px 12px; border: 0; border-radius: 4px; background: var(--ink);
+  color: var(--bg); font-weight: 600; cursor: pointer; }
+#paste-hint { margin: 6px 0 0; }
+#paste-hint.bad { color: var(--bad); }
+.target { margin-bottom: 10px; }
+.target-label { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.target-url { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+  overflow: hidden; word-break: break-all; }
+.host { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foot-links { display: flex; gap: 14px; }
+
 .quiet { background: none; border: 0; padding: 2px 0; color: var(--focus);
   cursor: pointer; text-decoration: underline; }
 

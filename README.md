@@ -16,7 +16,7 @@ LinkGuard is decision support, not a guarantee. Read [Limitations](#limitations)
 
 - Three-way verdict: `legitimate`, `suspicious` or `phishing`, with a risk level from `LOW` to `CRITICAL`.
 - Human-readable reasons and recommended actions for every result.
-- Chrome extension: popup scan of the active tab, colored badge (OK / WARN / BAD), right-click "Scan link with LinkGuard", optional automatic scanning (off by default).
+- Chrome extension: popup scan of the active tab, a box to paste and check any link without opening it, colored badge (OK / WARN / BAD), right-click "Scan link with LinkGuard" on a link or on any highlighted link text, optional automatic scanning (off by default).
 - Scan history with redacted URLs, in SQLite (default) or MySQL.
 - Optional Google Safe Browsing lookup. Optional API key and per-IP rate limiting.
 
@@ -108,7 +108,7 @@ Open <http://127.0.0.1:8000/health>. `model.available` must be `true`. Interacti
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and select the `extension/` folder (the one that contains `manifest.json`).
 3. Open the extension's **Options**, enter `http://127.0.0.1:8000`, click **Test connection**, then **Save settings**.
-4. Click the LinkGuard icon on any page, or right-click a link and choose **Scan link with LinkGuard**.
+4. Click the LinkGuard icon on any page, paste a link from a chat or email into the box at the top of the popup and press **Check**, or right-click a link and choose **Scan link with LinkGuard**. You can also highlight a link in a chat or email (it does not have to be clickable), right-click it and choose **Scan selected link with LinkGuard**. Links are checked as text and are never opened.
 
 Automatic scanning of every page is off by default. When you turn it on, the address of each page you open is sent to your backend (never saved to history, cached for 10 minutes).
 

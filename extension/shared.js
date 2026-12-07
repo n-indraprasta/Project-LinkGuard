@@ -77,3 +77,70 @@ async function scanUrl(url, { saveHistory = false, useCache = true } = {}) {
   await chrome.storage.session.set({ [cacheKey]: { at: Date.now(), result } });
   return result;
 }
+
+
+// ---- text helpers shared by the popup and the right-click menus ----
+
+function plainMessage(message) {
+  if (/probability/i.test(message)) {
+    const m = /Prediction:\s*(\w+)/i.exec(message);
+    return "The machine-learning model classified this URL as " + (m ? m[1].toLowerCase() : "unclear") + ".";
+  }
+  return message;
+}
+
+// Most serious non-info reason, for short messages such as notifications.
+function topReason(result) {
+  const order = { high: 0, medium: 1, low: 2 };
+  const reasons = (result.reasons || [])
+    .filter((r) => r.severity in order)
+    .sort((a, b) => order[a.severity] - order[b.severity]);
+  if (!reasons.length) return "";
+  const text = plainMessage(reasons[0].message);
+  return text.length > 140 ? text.slice(0, 137) + "..." : text;
+}
+
+// Turns one piece of text into a scannable http(s) URL, or explains what is wrong.
+function parsePasted(raw) {
+  const text = raw.trim();
+  if (!text) return { error: "Paste a link first." };
+  if (/\s/.test(text)) return { error: "Paste one link only, without spaces." };
+
+  let candidate = text;
+  let note = "";
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(candidate)) {
+    if (/^(javascript|data|mailto|file|blob|chrome|about|tel):/i.test(candidate)) {
+      return { error: "Only http and https links can be checked." };
+    }
+    candidate = "https://" + candidate;
+    note = "No http:// or https:// was given, so it was checked as https://.";
+  }
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { error: "That does not look like a valid link." };
+  }
+  if (!isScannable(parsed.href)) return { error: "Only http and https links can be checked." };
+  return { url: candidate, note };
+}
+
+function trimLinkEnd(url) {
+  let u = url.replace(/[.,;:!?'"\]}>]+$/, "");
+  while (u.endsWith(")") && (u.match(/\)/g) || []).length > (u.match(/\(/g) || []).length) {
+    u = u.slice(0, -1).replace(/[.,;:!?'"\]}>]+$/, "");
+  }
+  return u;
+}
+
+// For highlighted text: accepts a bare link, or one link inside a sentence.
+function extractLink(text) {
+  const trimmed = (text || "").trim();
+  if (!trimmed) return { error: "Select a link first." };
+  if (!/\s/.test(trimmed)) return parsePasted(trimmed);
+  const found = trimmed.match(/https?:\/\/[^\s<>"'`]+/gi) || [];
+  const urls = [...new Set(found.map(trimLinkEnd))];
+  if (urls.length === 0) return { error: "No link found in the selected text. Select just the link." };
+  if (urls.length > 1) return { error: "Select one link at a time." };
+  return parsePasted(urls[0]);
+}

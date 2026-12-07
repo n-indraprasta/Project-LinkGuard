@@ -12,13 +12,26 @@
     <a href="options.html" id="open-settings" class="quiet">Settings</a>
   </header>
 
+  <form id="paste-form" class="paste" autocomplete="off" novalidate>
+    <label for="paste-url" class="visually-hidden">Link to check</label>
+    <div class="paste-row">
+      <input id="paste-url" type="text" inputmode="url" spellcheck="false"
+             placeholder="Paste a link to check it" autofocus>
+      <button type="submit" id="paste-go">Check</button>
+    </div>
+    <p id="paste-hint" class="small muted" role="status"></p>
+  </form>
+
   <main id="view" aria-live="polite">
     <p class="muted">Checking this page…</p>
   </main>
 
   <footer class="bar foot">
-    <span class="muted" id="host"></span>
-    <button type="button" id="rescan" class="quiet" hidden>Scan again</button>
+    <span class="muted host" id="host"></span>
+    <span class="foot-links">
+      <button type="button" id="back-to-tab" class="quiet" hidden>This page</button>
+      <button type="button" id="rescan" class="quiet" hidden>Scan again</button>
+    </span>
   </footer>
 
   <script src="shared.js"></script>
