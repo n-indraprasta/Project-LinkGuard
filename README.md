@@ -61,7 +61,7 @@ Requirements: Python 3.13 and Git. Training the model also needs an internet con
 macOS / Linux:
 
 ```bash
-git clone https://github.com/n-indraprasta/linkguard.git
+git clone https://github.com/n-indraprasta/project-linkguard.git
 cd linkguard
 python3.13 -m venv .venv
 source .venv/bin/activate
@@ -72,7 +72,7 @@ cp .env.example .env
 Windows (PowerShell):
 
 ```powershell
-git clone https://github.com/n-indraprasta/linkguard.git
+git clone https://github.com/n-indraprasta/project-linkguard.git
 cd linkguard
 py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -82,7 +82,7 @@ copy .env.example .env
 
 ### 2. Get a model (choose one)
 
-**Option A: download a trained model (fast).** Download `linkguard_url_rf.joblib` and `metrics.json` from the [latest release](https://github.com/n-indraprasta/linkguard/releases) and put them in the `models/` folder. Use the pinned package versions from `requirements.txt`; a model file only loads reliably with the same scikit-learn version it was trained with.
+**Option A: download a trained model (fast).** Download `linkguard_url_rf.joblib` and `metrics.json` from the [latest release](https://github.com/n-indraprasta/project-linkguard/releases) and put them in the `models/` folder. Use the pinned package versions from `requirements.txt`; a model file only loads reliably with the same scikit-learn version it was trained with.
 
 **Option B: train it yourself (slow).**
 
