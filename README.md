@@ -88,11 +88,11 @@ copy .env.example .env
 
 ```bash
 python scripts/prepare_dataset.py --max-per-class 60000
-python scripts/train_model.py --trees 300 --max-features 25000 --split group
+python scripts/train_model.py --trees 150 --max-features 25000 --split group
 python scripts/evaluate_model.py
 ```
 
-The first command downloads the PhiUSIIL dataset from UCI. Do not interrupt it: a half-downloaded `data/raw/phiusiil.zip` makes the next run fail with "File is not a zip file". If that happens, delete the file and run it again. Use fewer trees (for example `--trees 150`) for a smaller model and a faster run.
+The first command downloads the PhiUSIIL dataset from UCI. Do not interrupt it: a half-downloaded `data/raw/phiusiil.zip` makes the next run fail with "File is not a zip file". If that happens, delete the file and run it again. The released model was trained with `--trees 150`. More trees (for example 300) give a larger file (about 229 MB) and can change the metrics slightly.
 
 ### 3. Create the database and start the backend
 
@@ -165,7 +165,7 @@ URLhaus now requires a free abuse.ch Auth-Key for its API, and this project has 
 
 ## Evaluation
 
-Model `rf-url-20261206T140054Z`, trained on 96,839 URLs and tested on 23,161 URLs from the PhiUSIIL dataset. The split keeps domains separate (no domain appears in both sets) and has no duplicate URLs between train and test.
+Model `rf-url-20261206T140054Z` (150 trees), trained on 96,839 URLs and tested on 23,161 URLs from the PhiUSIIL dataset. The split keeps domains separate (no domain appears in both sets) and has no duplicate URLs between train and test.
 
 | Setup | Precision | Recall | Notes |
 |---|---|---|---|
@@ -199,7 +199,7 @@ At the time of writing: 193 passed, 10 failed, 1 skipped. The failures are all i
 - The model can misjudge well-known sites that use long, random-looking URLs (for example document links on large platforms).
 - The training data is biased toward `http://` phishing, and modern phishing mostly uses `https://`.
 - LinkGuard only warns. It does not block navigation.
-- The model file is about 229 MB when trained with 300 trees, which is too large for many free hosting plans.
+- The released model file is about 109 MB (150 trees); a 300-tree model is about 229 MB. Either may be too large for small free hosting plans.
 
 ## Credits and licenses
 
